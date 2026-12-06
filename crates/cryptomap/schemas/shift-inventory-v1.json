@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lattix.io/schemas/cryptomap/shift-inventory-v1.json",
+  "title": "CryptoMap ShiftInventory v1",
+  "description": "Versioned source facts for downstream migration planning. Content digests do not authenticate producers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "identity_version",
+    "normalization_version",
+    "source_snapshot_id",
+    "scopes",
+    "source_completeness",
+    "assets",
+    "observations",
+    "evidence",
+    "relationships",
+    "diagnostics"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "identity_version": { "const": 1 },
+    "normalization_version": { "const": 1 },
+    "source_snapshot_id": { "$ref": "#/$defs/snapshot_id" },
+    "scopes": { "type": "array", "items": { "$ref": "#/$defs/scope" } },
+    "source_completeness": { "type": "array", "items": { "$ref": "#/$defs/source_completeness" } },
+    "assets": { "type": "array", "items": { "$ref": "#/$defs/asset" } },
+    "observations": { "type": "array", "items": { "$ref": "#/$defs/observation" } },
+    "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+    "relationships": { "type": "array", "items": { "$ref": "#/$defs/relationship" } },
+    "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^[^\\u0000-\\u001f]+$"
+    },
+    "snapshot_id": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nullable_string": {
+      "anyOf": [
+        { "type": "string", "maxLength": 4096 },
+        { "type": "null" }
+      ]
+    },
+    "value_string": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "value"],
+          "properties": { "state": { "const": "known" }, "value": { "type": "string" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "reason_code"],
+          "properties": { "state": { "const": "unknown" }, "reason_code": { "$ref": "#/$defs/nullable_string" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "source_version", "source_value"],
+          "properties": {
+            "state": { "const": "unsupported" },
+            "source_version": { "type": "string", "minLength": 1 },
+            "source_value": { "$ref": "#/$defs/nullable_string" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state"],
+          "properties": { "state": { "const": "not_applicable" } }
+        }
+      ]
+    },
+    "value_u32": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "value"],
+          "properties": { "state": { "const": "known" }, "value": { "type": "integer", "minimum": 0, "maximum": 4294967295 } }
+        },
+        { "$ref": "#/$defs/unknown_value" },
+        { "$ref": "#/$defs/unsupported_value" },
+        { "$ref": "#/$defs/not_applicable_value" }
+      ]
+    },
+    "value_u16": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "value"],
+          "properties": { "state": { "const": "known" }, "value": { "type": "integer", "minimum": 0, "maximum": 65535 } }
+        },
+        { "$ref": "#/$defs/unknown_value" },
+        { "$ref": "#/$defs/unsupported_value" },
+        { "$ref": "#/$defs/not_applicable_value" }
+      ]
+    },
+    "unknown_value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "reason_code"],
+      "properties": { "state": { "const": "unknown" }, "reason_code": { "$ref": "#/$defs/nullable_string" } }
+    },
+    "unsupported_value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "source_version", "source_value"],
+      "properties": {
+        "state": { "const": "unsupported" },
+        "source_version": { "type": "string", "minLength": 1 },
+        "source_value": { "$ref": "#/$defs/nullable_string" }
+      }
+    },
+    "not_applicable_value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": { "state": { "const": "not_applicable" } }
+    },
+    "algorithm_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["family", "profile", "parameters"],
+      "properties": {
+        "family": { "$ref": "#/$defs/value_string" },
+        "profile": { "$ref": "#/$defs/value_string" },
+        "parameters": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ecosystem", "name", "version", "purl"],
+      "properties": {
+        "ecosystem": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "$ref": "#/$defs/value_string" },
+        "purl": { "$ref": "#/$defs/value_string" }
+      }
+    },
+    "asset_kind": {
+      "enum": ["algorithm_use", "library_capability", "protocol", "key", "certificate", "dependency", "endpoint", "unknown", "unsupported"]
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "tenant_id", "requested_sources"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "tenant_id": { "$ref": "#/$defs/nullable_string" },
+        "requested_sources": { "type": "array", "items": { "$ref": "#/$defs/id" } }
+      }
+    },
+    "completeness_state": { "enum": ["complete", "partial", "failed", "not_inspected", "unsupported"] },
+    "source_completeness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run", "scope", "source", "state", "reason_code"],
+      "properties": {
+        "run": { "$ref": "#/$defs/id" },
+        "scope": { "$ref": "#/$defs/id" },
+        "source": { "$ref": "#/$defs/id" },
+        "state": { "$ref": "#/$defs/completeness_state" },
+        "reason_code": { "$ref": "#/$defs/nullable_string" }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": { "id": { "$ref": "#/$defs/id" }, "kind": { "$ref": "#/$defs/asset_kind" } }
+    },
+    "fact": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "profile", "operation"],
+          "properties": { "kind": { "const": "algorithm_use" }, "profile": { "$ref": "#/$defs/algorithm_profile" }, "operation": { "$ref": "#/$defs/value_string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "package", "profiles"],
+          "properties": { "kind": { "const": "library_capability" }, "package": { "$ref": "#/$defs/package" }, "profiles": { "type": "array", "items": { "$ref": "#/$defs/algorithm_profile" } } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "profile"],
+          "properties": { "kind": { "const": "configured_protocol" }, "profile": { "$ref": "#/$defs/value_string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "profile"],
+          "properties": { "kind": { "const": "negotiated_protocol" }, "profile": { "$ref": "#/$defs/value_string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "role", "bits", "provider"],
+          "properties": { "kind": { "const": "key" }, "role": { "$ref": "#/$defs/value_string" }, "bits": { "$ref": "#/$defs/value_u32" }, "provider": { "$ref": "#/$defs/value_string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "fingerprint_sha256", "issuer", "subject", "public_key_profile", "signature_profile"],
+          "properties": {
+            "kind": { "const": "certificate" },
+            "fingerprint_sha256": { "$ref": "#/$defs/value_string" },
+            "issuer": { "$ref": "#/$defs/value_string" },
+            "subject": { "$ref": "#/$defs/value_string" },
+            "public_key_profile": { "$ref": "#/$defs/value_string" },
+            "signature_profile": { "$ref": "#/$defs/value_string" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "package"],
+          "properties": { "kind": { "const": "dependency" }, "package": { "$ref": "#/$defs/package" } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "transport", "host", "port"],
+          "properties": { "kind": { "const": "endpoint" }, "transport": { "$ref": "#/$defs/value_string" }, "host": { "$ref": "#/$defs/value_string" }, "port": { "$ref": "#/$defs/value_u16" } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "source_kind", "reason_code"],
+          "properties": { "kind": { "const": "unknown" }, "source_kind": { "$ref": "#/$defs/id" }, "reason_code": { "$ref": "#/$defs/nullable_string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "source_kind", "source_version"],
+          "properties": { "kind": { "const": "unsupported" }, "source_kind": { "$ref": "#/$defs/id" }, "source_version": { "$ref": "#/$defs/id" } }
+        }
+      ]
+    },
+    "observation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "asset", "evidence", "fact"],
+      "properties": { "id": { "$ref": "#/$defs/id" }, "asset": { "$ref": "#/$defs/id" }, "evidence": { "$ref": "#/$defs/id" }, "fact": { "$ref": "#/$defs/fact" } }
+    },
+    "evidence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "collector", "collector_version", "run", "scope", "source_locator", "observed_at", "kind", "confidence", "source_sha256", "inference_rule"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "collector": { "$ref": "#/$defs/id" },
+        "collector_version": { "$ref": "#/$defs/id" },
+        "run": { "$ref": "#/$defs/id" },
+        "scope": { "$ref": "#/$defs/id" },
+        "source_locator": { "$ref": "#/$defs/nullable_string" },
+        "observed_at": { "type": "string", "format": "date-time" },
+        "kind": { "enum": ["Direct", "Inferred"] },
+        "confidence": { "enum": ["Unknown", "Low", "Medium", "High", "Confirmed"] },
+        "source_sha256": { "anyOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
+        "inference_rule": { "$ref": "#/$defs/nullable_string" }
+      }
+    },
+    "relationship_kind": {
+      "enum": ["uses_algorithm", "uses_key", "uses_certificate", "depends_on", "observed_at", "provided_by", "possible_alias", "related_to", "negotiated_at", "configured_for", "stored_in", "issued_by", "validated_by", "contains", "implements_protocol"]
+    },
+    "relationship": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "from", "to", "kind", "evidence"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "from": { "$ref": "#/$defs/id" },
+        "to": { "$ref": "#/$defs/id" },
+        "kind": { "$ref": "#/$defs/relationship_kind" },
+        "evidence": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/id" } }
+      }
+    },
+    "diagnostic": {
+      "type": "object", "additionalProperties": false,
+      "required": ["code", "subject"],
+      "properties": { "code": { "$ref": "#/$defs/id" }, "subject": { "$ref": "#/$defs/nullable_string" } }
+    }
+  }
+}

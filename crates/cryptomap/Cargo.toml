@@ -9,7 +9,7 @@ homepage.workspace = true
 description = "Evidence-backed cryptographic inventory, observations, and deterministic snapshots."
 readme = "README.md"
 # Include the exact documented offline fixture, including nested Cargo.lock.
-include = ["/Cargo.toml", "/src/**", "/examples/**", "/tests/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+include = ["/Cargo.toml", "/src/**", "/schemas/**", "/examples/**", "/tests/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 keywords = ["cryptography", "inventory", "cbom", "security", "pqc"]
 categories = ["cryptography", "development-tools", "data-structures"]
 
@@ -30,6 +30,8 @@ certificate-files = ["dep:x509-cert"]
 certificate-store-grants = ["certificate-files"]
 # Optional host-keyed X.509 identity hints; no default identity disclosure.
 certificate-identity = ["certificate-files", "dep:hmac", "dep:zeroize"]
+# Versioned, transport-only CryptoShift handoff contract; no migration logic.
+shift-contract = []
 
 [[example]]
 name = "certificate_store_authorization"
@@ -55,6 +57,11 @@ required-features = ["toml-tls-config"]
 name = "rust_scoped_source"
 path = "examples/rust_scoped_source.rs"
 required-features = ["rust-source"]
+
+[[example]]
+name = "shift_handoff"
+path = "examples/shift_handoff.rs"
+required-features = ["shift-contract"]
 
 [dependencies]
 # RustCrypto structured DER/PEM certificate decoder, no time crate or trust validation.

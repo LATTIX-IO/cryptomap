@@ -124,7 +124,17 @@ The default-output projection excludes Subject, Issuer, serial, SAN, SKI/AKI, ar
 
 The passive Cargo subset supports lockfile v3/v4 and bounded, exact numeric direct dependency declarations; it accepts only specifically supported metadata and version-only inline-table syntax. Npm supports package-lock v2/v3 with strict exact-root and installation profiles. Unsupported version ranges, Cargo workspace/target/dev/optional/renamed declarations, and npm peer/dev/workspace/alias semantics are not silently interpreted.
 
-Windows read-only certificate-store enumeration merged in B5.3 and remains opt-in/unpublished. Live negotiated TLS, general multi-language source/config discovery, runtime telemetry, the CycloneDX CBOM adapter and cryptopolicy/cryptoshift bridges are **not yet available**. Public X.509 **file** evidence and inert named-store **authorization** are limited opt-in previews, not an automatic certificate discovery service.
+Windows read-only certificate-store enumeration merged in B5.3 and remains opt-in/unpublished. Live negotiated TLS, general multi-language source/config discovery, runtime telemetry, the CycloneDX CBOM adapter and CryptoPolicy integration are **not yet available**. The opt-in CryptoShift feature currently defines transport types only; snapshot projection and change exchange are separate follow-on work. Public X.509 **file** evidence and inert named-store **authorization** are limited opt-in previews, not an automatic certificate discovery service.
+
+## Optional CryptoShift transport contract (FOSS-340 preview)
+
+The `shift-contract` feature exposes the versioned `ShiftInventoryV1` DTO, validation, and the matching JSON Schema. It carries evidence-backed facts and explicit completeness, unknown, and unsupported states. It does not project a canonical snapshot, score exposure, recommend replacements, authenticate a producer, or select a migration plan.
+
+```sh
+cargo run --locked -p cryptomap --features shift-contract --example shift_handoff
+```
+
+The example builds a minimal scoped handoff using only CryptoMap's public API. The integration tests exercise the checked-in [v1 exchange fixture](tests/fixtures/shift-inventory-v1.json). Validate a decoded handoff before using it, and independently verify its source snapshot identity and scope under the caller's trust policy. See the [handoff contract and security boundary](../../docs/foss-340-cryptoshift-handoff.md).
 
 ## Security and contributor notes
 
