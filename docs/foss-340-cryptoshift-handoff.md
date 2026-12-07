@@ -20,7 +20,7 @@ This is a source-fact interchange contract. CryptoMap does not assess PQC exposu
 - Every list has a canonical order. A consumer calls `validate()` before using or forwarding decoded data. Serde output for a valid DTO uses struct field order and ordered maps; the integration test compares bytes from separately constructed, semantically equal DTOs.
 - This feature is opt-in and the crate is still pre-1.0. The wire version fields provide explicit format boundaries; they do not imply a stable Rust API commitment beyond the repository compatibility policy.
 
-The canonical sample exchange is [`shift-inventory-v1.json`](../crates/cryptomap/tests/fixtures/shift-inventory-v1.json). The feature-gated [`shift_handoff` example](../crates/cryptomap/examples/shift_handoff.rs) constructs and validates a minimal complete scope using only CryptoMap's public API; integration tests parse and validate the frozen exchange fixture.
+The canonical sample exchange is [`shift-inventory-v1.json`](../crates/cryptomap/tests/fixtures/shift-inventory-v1.json). The feature-gated [`shift_handoff` example](../crates/cryptomap/examples/shift_handoff.rs) constructs and validates a minimal complete scope using only CryptoMap's public API; integration tests validate the fixture, nullable omissions, and invalid payloads against the checked-in Draft 2020-12 schema.
 
 ## Security and data handling
 

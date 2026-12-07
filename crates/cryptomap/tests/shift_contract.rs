@@ -19,6 +19,11 @@ use std::collections::BTreeMap;
 const GOLDEN: &str = include_str!("fixtures/shift-inventory-v1.json");
 const SCHEMA: &str = include_str!("../schemas/shift-inventory-v1.json");
 
+fn schema_validator() -> jsonschema::Validator {
+    let schema: serde_json::Value = serde_json::from_str(SCHEMA).unwrap();
+    jsonschema::validator_for(&schema).expect("checked-in ShiftInventory schema must compile")
+}
+
 fn known<T>(value: T) -> ShiftValueV1<T> {
     ShiftValueV1::Known { value }
 }
@@ -294,6 +299,10 @@ fn public_v1_contract_matches_the_frozen_fixture_and_round_trips_deterministical
     assert_eq!(expected, fixture());
     expected.validate().unwrap();
     assert_eq!(serde_json::to_value(&expected).unwrap(), golden_value);
+    assert!(
+        schema_validator().is_valid(&golden_value),
+        "frozen exchange fixture must satisfy the checked-in schema"
+    );
 
     let encoded = serde_json::to_vec(&expected).unwrap();
     let decoded: ShiftInventoryV1 = serde_json::from_slice(&encoded).unwrap();
@@ -652,6 +661,10 @@ fn omitted_nullable_metadata_is_accepted_by_rust_and_the_schema() {
         .unwrap()
         .remove("subject");
 
+    assert!(
+        schema_validator().is_valid(&wire),
+        "omitted nullable metadata must satisfy the checked-in schema"
+    );
     let inventory: ShiftInventoryV1 = serde_json::from_value(wire).unwrap();
     inventory.validate().unwrap();
 
@@ -681,6 +694,77 @@ fn omitted_nullable_metadata_is_accepted_by_rust_and_the_schema() {
                 .any(|value| value == optional)
         );
     }
+}
+
+#[test]
+fn schema_rejects_invalid_identifiers_package_names_versions_and_fingerprints() {
+    let validator = schema_validator();
+
+    let mut empty_collector_version: serde_json::Value = serde_json::from_str(GOLDEN).unwrap();
+    empty_collector_version["evidence"][0]["collector_version"] = "".into();
+    assert!(!validator.is_valid(&empty_collector_version));
+
+    let mut empty_requested_source: serde_json::Value = serde_json::from_str(GOLDEN).unwrap();
+    empty_requested_source["scopes"][0]["requested_sources"][0] = "".into();
+    assert!(!validator.is_valid(&empty_requested_source));
+
+    let mut empty_package_name: serde_json::Value = serde_json::from_str(GOLDEN).unwrap();
+    let dependency = empty_package_name["observations"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|row| row["id"] == "obs-dependency")
+        .unwrap();
+    dependency["fact"]["package"]["name"] = "".into();
+    assert!(!validator.is_valid(&empty_package_name));
+
+    let mut empty_source_version: serde_json::Value = serde_json::from_str(GOLDEN).unwrap();
+    let negotiated = empty_source_version["observations"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|row| row["id"] == "obs-negotiated")
+        .unwrap();
+    negotiated["fact"]["profile"]["source_version"] = "".into();
+    assert!(!validator.is_valid(&empty_source_version));
+
+    let mut incomplete_source_without_reason: serde_json::Value =
+        serde_json::from_str(GOLDEN).unwrap();
+    incomplete_source_without_reason["source_completeness"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("reason_code");
+    assert!(!validator.is_valid(&incomplete_source_without_reason));
+
+    let mut inferred_evidence_without_rule: serde_json::Value =
+        serde_json::from_str(GOLDEN).unwrap();
+    inferred_evidence_without_rule["evidence"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("inference_rule");
+    assert!(!validator.is_valid(&inferred_evidence_without_rule));
+
+    let mut invalid_fingerprint: serde_json::Value = serde_json::from_str(GOLDEN).unwrap();
+    let certificate = invalid_fingerprint["observations"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|row| row["id"] == "obs-certificate")
+        .unwrap();
+    certificate["fact"]["fingerprint_sha256"]["value"] = "not-a-digest".into();
+    assert!(!validator.is_valid(&invalid_fingerprint));
+
+    let mut lowercase_timestamp: serde_json::Value = serde_json::from_str(GOLDEN).unwrap();
+    lowercase_timestamp["evidence"][0]["observed_at"] = "2026-12-06t12:00:00z".into();
+    assert!(!validator.is_valid(&lowercase_timestamp));
+
+    let mut out_of_range_offset: serde_json::Value = serde_json::from_str(GOLDEN).unwrap();
+    out_of_range_offset["evidence"][0]["observed_at"] = "2026-12-06T12:00:00+25:00".into();
+    assert!(!validator.is_valid(&out_of_range_offset));
+
+    let mut supported_timestamp: serde_json::Value = serde_json::from_str(GOLDEN).unwrap();
+    supported_timestamp["evidence"][0]["observed_at"] = "2026-12-06T12:00:00.123+23:59".into();
+    assert!(validator.is_valid(&supported_timestamp));
 }
 
 #[test]
