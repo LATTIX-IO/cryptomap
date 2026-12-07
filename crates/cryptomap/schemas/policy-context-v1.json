@@ -1,0 +1,300 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lattix:cryptomap:policy-context:1",
+  "title": "Cryptomap policy context envelope v1",
+  "description": "Independent envelope with a strict Cryptopolicy AssessmentContext v1 and selected original inventory provenance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractVersion",
+    "inventorySchema",
+    "normalizationRegistryVersion",
+    "assessmentContext",
+    "assets",
+    "evidence",
+    "relationships",
+    "conflicts",
+    "coverage",
+    "diagnostics"
+  ],
+  "properties": {
+    "contractVersion": { "const": "1" },
+    "inventorySchema": { "const": 2 },
+    "normalizationRegistryVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "maxLength": 64 },
+    "assessmentContext": { "$ref": "#/$defs/assessmentContext" },
+    "assets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/assetReference" }
+    },
+    "evidence": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/evidenceReference" }
+    },
+    "relationships": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/relationshipReference" }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/conflictReference" }
+    },
+    "coverage": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/coverageReference" }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/diagnostic" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$"
+    },
+    "nullableId": {
+      "anyOf": [ { "$ref": "#/$defs/id" }, { "type": "null" } ]
+    },
+    "assessmentContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "assessment_id",
+        "snapshot_id",
+        "scope",
+        "operation",
+        "evaluation_time",
+        "environment",
+        "coverage",
+        "uninspected_sources",
+        "observations"
+      ],
+      "properties": {
+        "schema_version": { "const": "1" },
+        "assessment_id": { "$ref": "#/$defs/id" },
+        "snapshot_id": { "$ref": "#/$defs/id" },
+        "scope": { "$ref": "#/$defs/assessmentScope" },
+        "operation": { "$ref": "#/$defs/operation" },
+        "evaluation_time": { "$ref": "#/$defs/evaluationTime" },
+        "environment": { "anyOf": [ { "$ref": "#/$defs/id" }, { "type": "null" } ] },
+        "coverage": { "enum": [ "uninspected", "partial", "complete" ] },
+        "uninspected_sources": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "observations": {
+          "type": "array",
+          "maxItems": 128,
+          "items": { "$ref": "#/$defs/assessmentObservation" }
+        }
+      }
+    },
+    "assessmentScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "asset_id", "use_site_id", "activity_id" ],
+      "properties": {
+        "asset_id": { "$ref": "#/$defs/id" },
+        "use_site_id": { "$ref": "#/$defs/id" },
+        "activity_id": { "$ref": "#/$defs/id" }
+      }
+    },
+    "operation": {
+      "enum": [
+        "encrypt", "decrypt", "sign", "verify", "encapsulate",
+        "decapsulate", "hash", "key_agreement", "derive_key"
+      ]
+    },
+    "nullableOperation": {
+      "anyOf": [ { "$ref": "#/$defs/operation" }, { "type": "null" } ]
+    },
+    "evaluationTime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "unix_millis" ],
+      "properties": { "unix_millis": { "type": "integer" } }
+    },
+    "assessmentObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observation_id", "source_id", "evidence_ref", "scope", "kind",
+        "operation", "algorithm_id", "profile_id", "parameter", "properties",
+        "observed_at", "confidence"
+      ],
+      "properties": {
+        "observation_id": { "$ref": "#/$defs/id" },
+        "source_id": { "$ref": "#/$defs/id" },
+        "evidence_ref": { "$ref": "#/$defs/nullableId" },
+        "scope": { "$ref": "#/$defs/assessmentScope" },
+        "kind": {
+          "enum": [
+            "direct_operation", "negotiated_protocol", "configuration",
+            "installed_dependency", "provider_capability", "inferred"
+          ]
+        },
+        "operation": { "$ref": "#/$defs/nullableOperation" },
+        "algorithm_id": { "$ref": "#/$defs/nullableId" },
+        "profile_id": { "$ref": "#/$defs/nullableId" },
+        "parameter": { "anyOf": [ { "$ref": "#/$defs/observedParameter" }, { "type": "null" } ] },
+        "properties": { "anyOf": [ { "$ref": "#/$defs/cryptoProperties" }, { "type": "null" } ] },
+        "observed_at": { "$ref": "#/$defs/evaluationTime" },
+        "confidence": { "enum": [ "low", "medium", "high" ] }
+      }
+    },
+    "observedParameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "kind", "value" ],
+      "properties": {
+        "kind": { "enum": [ "key_bits", "hash_output_bits", "named_set" ] },
+        "value": {
+          "oneOf": [
+            { "type": "integer", "minimum": 1, "maximum": 1048576 },
+            { "$ref": "#/$defs/id" }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "named_set" } }, "required": [ "kind" ] },
+          "then": { "properties": { "value": { "$ref": "#/$defs/id" } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "key_bits" } }, "required": [ "kind" ] },
+          "then": { "properties": { "value": { "type": "integer", "minimum": 1, "maximum": 1048576 } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "hash_output_bits" } }, "required": [ "kind" ] },
+          "then": { "properties": { "value": { "type": "integer", "minimum": 1, "maximum": 65536 } } }
+        }
+      ]
+    },
+    "cryptoProperties": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "security_category", "key_size_bits", "data_sensitivity", "provider_id",
+        "key_protection", "key_exportable", "source_quality"
+      ],
+      "properties": {
+        "security_category": { "anyOf": [ { "type": "integer", "minimum": 1, "maximum": 5 }, { "type": "null" } ] },
+        "key_size_bits": { "anyOf": [ { "type": "integer", "minimum": 1, "maximum": 1048576 }, { "type": "null" } ] },
+        "data_sensitivity": { "anyOf": [ { "enum": [ "public", "internal", "confidential", "restricted" ] }, { "type": "null" } ] },
+        "provider_id": { "$ref": "#/$defs/nullableId" },
+        "key_protection": { "anyOf": [ { "enum": [ "software", "hardware_backed", "hardware_security_module" ] }, { "type": "null" } ] },
+        "key_exportable": { "anyOf": [ { "type": "boolean" }, { "type": "null" } ] },
+        "source_quality": { "type": "null" }
+      }
+    },
+    "assetReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "assetId", "assetKind" ],
+      "properties": {
+        "assetId": { "$ref": "#/$defs/id" },
+        "assetKind": {
+          "enum": [
+            "algorithm_use", "key", "certificate", "protocol", "endpoint", "library",
+            "runtime", "key_store", "source_use", "trust_anchor", "extension", "provider",
+            "crypto_implementation", "authority", "detailed_algorithm", "detailed_key",
+            "detailed_certificate", "detailed_protocol", "detailed_dependency",
+            "detailed_implementation", "unknown"
+          ]
+        }
+      }
+    },
+    "evidenceReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evidenceId", "collectorId", "collectorVersion", "collectionRunId", "source",
+        "observedAt", "kind", "confidence", "sourceSha256", "inferenceRule", "redactedFields"
+      ],
+      "properties": {
+        "evidenceId": { "$ref": "#/$defs/id" },
+        "collectorId": { "$ref": "#/$defs/id" },
+        "collectorVersion": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "collectionRunId": { "$ref": "#/$defs/id" },
+        "source": { "anyOf": [ { "type": "string", "maxLength": 2048 }, { "type": "null" } ] },
+        "observedAt": { "type": "string", "format": "date-time" },
+        "kind": { "enum": [ "direct", "inferred" ] },
+        "confidence": { "enum": [ "unknown", "low", "medium", "high", "confirmed" ] },
+        "sourceSha256": { "anyOf": [ { "type": "string", "pattern": "^[0-9a-f]{64}$" }, { "type": "null" } ] },
+        "inferenceRule": { "anyOf": [ { "type": "string", "maxLength": 256 }, { "type": "null" } ] },
+        "redactedFields": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 128 } }
+      }
+    },
+    "relationshipReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "relationshipId", "fromAssetId", "toAssetId", "kind", "evidenceIds" ],
+      "properties": {
+        "relationshipId": { "$ref": "#/$defs/id" },
+        "fromAssetId": { "$ref": "#/$defs/id" },
+        "toAssetId": { "$ref": "#/$defs/id" },
+        "kind": {
+          "enum": [
+            "uses_algorithm", "uses_key", "uses_certificate", "depends_on", "observed_at",
+            "provided_by", "possible_alias", "related_to", "negotiated_at", "configured_for",
+            "stored_in", "issued_by", "validated_by", "contains", "implements_protocol"
+          ]
+        },
+        "evidenceIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
+      }
+    },
+    "conflictReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "conflictId", "assetId", "property", "context", "utcHour", "values" ],
+      "properties": {
+        "conflictId": { "$ref": "#/$defs/id" },
+        "assetId": { "$ref": "#/$defs/id" },
+        "property": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "context": { "anyOf": [ { "type": "string", "maxLength": 2048 }, { "type": "null" } ] },
+        "utcHour": { "type": "integer" },
+        "values": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/conflictValue" } }
+      }
+    },
+    "conflictValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "value", "observationIds" ],
+      "properties": {
+        "value": { "anyOf": [ { "type": "string", "maxLength": 2048 }, { "type": "null" } ] },
+        "observationIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
+      }
+    },
+    "coverageReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "scopeItem", "state" ],
+      "properties": {
+        "scopeItem": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "state": { "enum": [ "inspected_observed", "inspected_no_observation", "not_inspected", "unsupported", "failed", "partial" ] }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "code", "severity", "subjectId", "field" ],
+      "properties": {
+        "code": {
+          "enum": [
+            "unsupported_inventory_schema", "unverified_snapshot", "missing_reference",
+            "out_of_scope", "ambiguous_classification", "unsupported_value",
+            "redacted_field", "resource_limit_exceeded", "confidence_normalized",
+            "timestamp_precision_normalized"
+          ]
+        },
+        "severity": { "enum": [ "info", "warning" ] },
+        "subjectId": { "$ref": "#/$defs/nullableId" },
+        "field": { "anyOf": [ { "type": "string", "maxLength": 256 }, { "type": "null" } ] }
+      }
+    }
+  }
+}

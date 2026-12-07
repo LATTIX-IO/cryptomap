@@ -9,7 +9,16 @@ homepage.workspace = true
 description = "Evidence-backed cryptographic inventory, observations, and deterministic snapshots."
 readme = "README.md"
 # Include the exact documented offline fixture, including nested Cargo.lock.
-include = ["/Cargo.toml", "/src/**", "/examples/**", "/tests/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+include = [
+    "/Cargo.toml",
+    "/src/**",
+    "/examples/**",
+    "/tests/**",
+    "/schemas/**",
+    "/README.md",
+    "/LICENSE-MIT",
+    "/LICENSE-APACHE",
+]
 keywords = ["cryptography", "inventory", "cbom", "security", "pqc"]
 categories = ["cryptography", "development-tools", "data-structures"]
 
@@ -30,6 +39,8 @@ certificate-files = ["dep:x509-cert"]
 certificate-store-grants = ["certificate-files"]
 # Optional host-keyed X.509 identity hints; no default identity disclosure.
 certificate-identity = ["certificate-files", "dep:hmac", "dep:zeroize"]
+# Independent versioned DTO and wire contract for policy consumers. Mapping is added separately.
+policy-context = []
 
 [[example]]
 name = "certificate_store_authorization"
