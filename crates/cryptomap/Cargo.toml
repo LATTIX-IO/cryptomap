@@ -9,7 +9,7 @@ homepage.workspace = true
 description = "Evidence-backed cryptographic inventory, observations, and deterministic snapshots."
 readme = "README.md"
 # Include the exact documented offline fixture, including nested Cargo.lock.
-include = ["/Cargo.toml", "/src/**", "/examples/**", "/tests/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+include = ["/Cargo.toml", "/src/**", "/schemas/**", "/examples/**", "/tests/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 keywords = ["cryptography", "inventory", "cbom", "security", "pqc"]
 categories = ["cryptography", "development-tools", "data-structures"]
 
@@ -30,6 +30,8 @@ certificate-files = ["dep:x509-cert"]
 certificate-store-grants = ["certificate-files"]
 # Optional host-keyed X.509 identity hints; no default identity disclosure.
 certificate-identity = ["certificate-files", "dep:hmac", "dep:zeroize"]
+# Versioned, transport-only CryptoShift handoff contract; no migration logic.
+shift-contract = []
 
 [[example]]
 name = "certificate_store_authorization"
@@ -56,6 +58,11 @@ name = "rust_scoped_source"
 path = "examples/rust_scoped_source.rs"
 required-features = ["rust-source"]
 
+[[example]]
+name = "shift_handoff"
+path = "examples/shift_handoff.rs"
+required-features = ["shift-contract"]
+
 [dependencies]
 # RustCrypto structured DER/PEM certificate decoder, no time crate or trust validation.
 x509-cert = { version = "=0.2.5", default-features = false, features = ["pem", "std"], optional = true }
@@ -75,6 +82,10 @@ hmac = { version = "=0.12.1", default-features = false, optional = true }
 zeroize = { version = "=1.9.1", default-features = false, features = ["alloc"], optional = true }
 cap-std = { version = "4.0.3", default-features = false }
 cap-fs-ext = "4.0.3"
+
+[dev-dependencies]
+# Validate the checked-in public JSON Schema without enabling external reference loaders.
+jsonschema = { version = "0.64.1", default-features = false }
 
 [lints]
 workspace = true

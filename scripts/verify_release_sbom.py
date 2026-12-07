@@ -19,6 +19,9 @@ EXPECTED_DIRECT = {
     "proc-macro2", "syn", "toml", "toml_edit", "x509-cert",
     "const-oid", "hmac", "zeroize",
 }
+# Test-only dependencies appear in Cargo.lock but are not runtime dependencies
+# of the published SDK and must not satisfy release SBOM coverage.
+EXPECTED_TEST_ONLY = {"jsonschema"}
 CREATED = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 
 
@@ -47,19 +50,19 @@ def _locked_contract(lockfile: Path) -> tuple[dict[str, str], dict[str, set[str]
     root_refs: dict[str, str | None] = {}
     for dependency in deps:
         parts = dependency.split()
-        if (len(parts) not in (1, 2) or parts[0] not in EXPECTED_DIRECT
+        if (len(parts) not in (1, 2) or parts[0] not in EXPECTED_DIRECT | EXPECTED_TEST_ONLY
                 or parts[0] in root_refs
                 or (len(parts) == 2 and not re.fullmatch(
                     r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?", parts[1]
                 ))):
             raise ValueError("direct dependency contract changed or ambiguous")
         root_refs[parts[0]] = parts[1] if len(parts) == 2 else None
-    if set(root_refs) != EXPECTED_DIRECT:
+    if set(root_refs) != EXPECTED_DIRECT | EXPECTED_TEST_ONLY:
         raise ValueError("direct dependency contract changed or ambiguous")
 
     direct: dict[str, str] = {}
     all_versions: dict[str, set[str]] = {}
-    for name in sorted(EXPECTED_DIRECT):
+    for name in sorted(root_refs):
         available = [
             p.get("version") for p in packages
             if isinstance(p, dict) and p.get("name") == name
@@ -71,7 +74,9 @@ def _locked_contract(lockfile: Path) -> tuple[dict[str, str], dict[str, set[str]
         candidates = available if requested is None else [v for v in available if v == requested]
         if len(candidates) != 1:
             raise ValueError(f"missing or ambiguous locked version for {name}")
-        direct[name] = candidates[0]
+        if name in EXPECTED_DIRECT:
+            direct[name] = candidates[0]
+            all_versions[name] = set(available)
     return direct, all_versions
 
 

@@ -10,6 +10,7 @@ The project follows Semantic Versioning once its public API reaches a stable con
 
 ### Added
 
+- Opt-in, versioned CryptoShift inventory transport DTOs, closed JSON Schema, deterministic fixture, validation tests and external-consumer example (FOSS-340).
 - A packaged third-party custom collector compatibility smoke test with vendored, offline and locked dependencies.
 - Explicit pre-1.0 schema/identity/source-evidence compatibility policy and collector author guide.
 
@@ -25,3 +26,5 @@ The project follows Semantic Versioning once its public API reaches a stable con
 ### Fixed
 
 ### Security
+
+- The CryptoShift handoff preserves uncertainty and source completeness; content digests do not authenticate producers, and transport types do not authorize disclosure or migration actions.

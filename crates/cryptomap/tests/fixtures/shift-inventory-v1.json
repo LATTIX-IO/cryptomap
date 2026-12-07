@@ -1,0 +1,212 @@
+{
+  "schema_version": 1,
+  "identity_version": 1,
+  "normalization_version": 1,
+  "source_snapshot_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "scopes": [
+    {
+      "id": "scope-a",
+      "tenant_id": "tenant-a",
+      "requested_sources": ["Cargo.lock"]
+    },
+    {
+      "id": "scope-b",
+      "tenant_id": "tenant-a",
+      "requested_sources": ["runtime/inventory.json"]
+    }
+  ],
+  "source_completeness": [
+    {
+      "run": "run-a",
+      "scope": "scope-a",
+      "source": "Cargo.lock",
+      "state": "complete",
+      "reason_code": null
+    },
+    {
+      "run": "run-b",
+      "scope": "scope-b",
+      "source": "runtime/inventory.json",
+      "state": "partial",
+      "reason_code": "source_not_fully_inspected"
+    }
+  ],
+  "assets": [
+    {"id": "asset-algorithm", "kind": "algorithm_use"},
+    {"id": "asset-certificate", "kind": "certificate"},
+    {"id": "asset-dependency", "kind": "dependency"},
+    {"id": "asset-endpoint", "kind": "endpoint"},
+    {"id": "asset-key", "kind": "key"},
+    {"id": "asset-library", "kind": "library_capability"},
+    {"id": "asset-protocol", "kind": "protocol"},
+    {"id": "asset-unknown", "kind": "unknown"},
+    {"id": "asset-unsupported", "kind": "unsupported"}
+  ],
+  "observations": [
+    {
+      "id": "obs-algorithm-known",
+      "asset": "asset-algorithm",
+      "evidence": "evidence-a",
+      "fact": {
+        "kind": "algorithm_use",
+        "profile": {
+          "family": {"state": "known", "value": "rsa"},
+          "profile": {"state": "known", "value": "rsa-2048"},
+          "parameters": {}
+        },
+        "operation": {"state": "known", "value": "sign"}
+      }
+    },
+    {
+      "id": "obs-algorithm-unknown",
+      "asset": "asset-algorithm",
+      "evidence": "evidence-b",
+      "fact": {
+        "kind": "algorithm_use",
+        "profile": {
+          "family": {"state": "known", "value": "rsa"},
+          "profile": {"state": "unknown", "reason_code": "profile_not_normalized"},
+          "parameters": {}
+        },
+        "operation": {"state": "unknown", "reason_code": "operation_not_reported"}
+      }
+    },
+    {
+      "id": "obs-certificate",
+      "asset": "asset-certificate",
+      "evidence": "evidence-a",
+      "fact": {
+        "kind": "certificate",
+        "fingerprint_sha256": {"state": "known", "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},
+        "issuer": {"state": "unknown", "reason_code": "issuer_not_reported"},
+        "subject": {"state": "unknown", "reason_code": "subject_not_reported"},
+        "public_key_profile": {"state": "known", "value": "rsa-2048"},
+        "signature_profile": {"state": "known", "value": "sha256-rsa"}
+      }
+    },
+    {
+      "id": "obs-configured",
+      "asset": "asset-protocol",
+      "evidence": "evidence-a",
+      "fact": {"kind": "configured_protocol", "profile": {"state": "known", "value": "TLS1.2"}}
+    },
+    {
+      "id": "obs-dependency",
+      "asset": "asset-dependency",
+      "evidence": "evidence-a",
+      "fact": {
+        "kind": "dependency",
+        "package": {
+          "ecosystem": "cargo",
+          "name": "cryptomap",
+          "version": {"state": "known", "value": "0.1.1-alpha.1"},
+          "purl": {"state": "unknown", "reason_code": "purl_not_reported"}
+        }
+      }
+    },
+    {
+      "id": "obs-endpoint",
+      "asset": "asset-endpoint",
+      "evidence": "evidence-b",
+      "fact": {
+        "kind": "endpoint",
+        "transport": {"state": "known", "value": "tcp"},
+        "host": {"state": "unknown", "reason_code": "host_redacted"},
+        "port": {"state": "known", "value": 443}
+      }
+    },
+    {
+      "id": "obs-key",
+      "asset": "asset-key",
+      "evidence": "evidence-a",
+      "fact": {
+        "kind": "key",
+        "role": {"state": "known", "value": "public"},
+        "bits": {"state": "known", "value": 2048},
+        "provider": {"state": "unknown", "reason_code": "provider_not_reported"}
+      }
+    },
+    {
+      "id": "obs-library",
+      "asset": "asset-library",
+      "evidence": "evidence-a",
+      "fact": {
+        "kind": "library_capability",
+        "package": {
+          "ecosystem": "cargo",
+          "name": "rustls",
+          "version": {"state": "known", "value": "0.23.0"},
+          "purl": {"state": "unknown", "reason_code": "purl_not_reported"}
+        },
+        "profiles": [
+          {
+            "family": {"state": "known", "value": "ed25519"},
+            "profile": {"state": "known", "value": "ed25519"},
+            "parameters": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "obs-negotiated",
+      "asset": "asset-protocol",
+      "evidence": "evidence-b",
+      "fact": {
+        "kind": "negotiated_protocol",
+        "profile": {"state": "unsupported", "source_version": "protocol-profile-v7", "source_value": "TLS-hybrid-example"}
+      }
+    },
+    {
+      "id": "obs-unknown",
+      "asset": "asset-unknown",
+      "evidence": "evidence-b",
+      "fact": {"kind": "unknown", "source_kind": "vendor_extension", "reason_code": "not_mapped_in_v1"}
+    },
+    {
+      "id": "obs-unsupported",
+      "asset": "asset-unsupported",
+      "evidence": "evidence-b",
+      "fact": {"kind": "unsupported", "source_kind": "protocol_profile", "source_version": "profile-v7"}
+    }
+  ],
+  "evidence": [
+    {
+      "id": "evidence-a",
+      "collector": "collector-a",
+      "collector_version": "1.0",
+      "run": "run-a",
+      "scope": "scope-a",
+      "source_locator": "Cargo.lock",
+      "observed_at": "2026-12-06T12:00:00Z",
+      "kind": "Direct",
+      "confidence": "Confirmed",
+      "source_sha256": null,
+      "inference_rule": null
+    },
+    {
+      "id": "evidence-b",
+      "collector": "collector-b",
+      "collector_version": "2.1",
+      "run": "run-b",
+      "scope": "scope-b",
+      "source_locator": null,
+      "observed_at": "2026-12-06T12:01:00Z",
+      "kind": "Inferred",
+      "confidence": "High",
+      "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "inference_rule": "fixture.rule"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "relation-protocol-uses-algorithm",
+      "from": "asset-protocol",
+      "to": "asset-algorithm",
+      "kind": "uses_algorithm",
+      "evidence": ["evidence-a", "evidence-b"]
+    }
+  ],
+  "diagnostics": [
+    {"code": "SOURCE_PARTIAL", "subject": "runtime/inventory.json"}
+  ]
+}

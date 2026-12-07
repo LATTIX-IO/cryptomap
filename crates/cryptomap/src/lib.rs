@@ -4,6 +4,8 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+#[cfg(feature = "shift-contract")]
+pub mod adapters;
 pub mod batch;
 #[cfg(feature = "certificate-identity")]
 pub mod certificate_identity;
