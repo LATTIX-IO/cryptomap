@@ -68,6 +68,13 @@ pub enum ShiftContractError {
     },
     /// Evidence classification and inference metadata disagree.
     InvalidEvidenceClassification,
+    /// Evidence claims a source that the same run marked unavailable.
+    EvidenceContradictsCompleteness,
+    /// A field violates a nonempty or length constraint in the v1 schema.
+    InvalidFieldValue {
+        /// Stable field path that failed validation.
+        field: &'static str,
+    },
     /// A timestamp is malformed or outside the supported RFC3339 profile.
     InvalidTimestamp,
     /// A digest does not have the required lowercase SHA-256 representation.
@@ -123,6 +130,13 @@ pub struct ShiftAlgorithmProfileV1 {
     pub parameters: BTreeMap<String, String>,
 }
 
+impl ShiftAlgorithmProfileV1 {
+    fn validate(&self) -> Result<(), ShiftContractError> {
+        validate_string_value(&self.family, "algorithm_profile.family")?;
+        validate_string_value(&self.profile, "algorithm_profile.profile")
+    }
+}
+
 /// Package identity used for dependencies and library capability claims.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -135,6 +149,15 @@ pub struct ShiftPackageV1 {
     pub version: ShiftValueV1<String>,
     /// Package URL when supplied by the source.
     pub purl: ShiftValueV1<String>,
+}
+
+impl ShiftPackageV1 {
+    fn validate(&self) -> Result<(), ShiftContractError> {
+        validate_nonempty(&self.ecosystem, "package.ecosystem")?;
+        validate_nonempty(&self.name, "package.name")?;
+        validate_string_value(&self.version, "package.version")?;
+        validate_string_value(&self.purl, "package.purl")
+    }
 }
 
 /// Broad asset class. Detailed claims live in evidence-linked observations.
@@ -518,8 +541,23 @@ impl ShiftInventoryV1 {
             .iter()
             .map(|row| (row.scope.clone(), row.source.clone()))
             .collect();
+        let completeness_by_run_scope_source: BTreeMap<_, _> = self
+            .source_completeness
+            .iter()
+            .map(|row| {
+                (
+                    (row.run.clone(), row.scope.clone(), row.source.clone()),
+                    row.state,
+                )
+            })
+            .collect();
 
         for scope in &self.scopes {
+            validate_contract_id(scope.id.as_str(), "scope.id")?;
+            validate_nullable_string(scope.tenant_id.as_deref(), "scope.tenant_id")?;
+            for source in &scope.requested_sources {
+                validate_contract_id(source, "scope.requested_sources")?;
+            }
             sorted_unique_by(
                 &scope.requested_sources,
                 |left, right| left.cmp(right),
@@ -551,6 +589,10 @@ impl ShiftInventoryV1 {
                     field: "source_completeness.source",
                 });
             }
+            validate_nullable_string(
+                row.reason_code.as_deref(),
+                "source_completeness.reason_code",
+            )?;
             if row.state != ShiftCompletenessV1::Complete
                 && row.reason_code.as_deref().is_none_or(str::is_empty)
             {
@@ -561,6 +603,15 @@ impl ShiftInventoryV1 {
         }
 
         for evidence in &self.evidence {
+            validate_contract_id(&evidence.collector_version, "evidence.collector_version")?;
+            validate_nullable_string(
+                evidence.source_locator.as_deref(),
+                "evidence.source_locator",
+            )?;
+            validate_nullable_string(
+                evidence.inference_rule.as_deref(),
+                "evidence.inference_rule",
+            )?;
             let Some(scope) = scope_map.get(&evidence.scope) else {
                 return Err(ShiftContractError::InvalidReference {
                     field: "evidence.scope",
@@ -580,6 +631,22 @@ impl ShiftInventoryV1 {
                     return Err(ShiftContractError::InvalidReference {
                         field: "evidence.source_locator",
                     });
+                }
+                let completeness_key = (
+                    evidence.run.clone(),
+                    evidence.scope.clone(),
+                    locator.clone(),
+                );
+                let Some(state) = completeness_by_run_scope_source.get(&completeness_key) else {
+                    return Err(ShiftContractError::InvalidReference {
+                        field: "evidence.source_locator",
+                    });
+                };
+                if matches!(
+                    state,
+                    ShiftCompletenessV1::Failed | ShiftCompletenessV1::NotInspected
+                ) {
+                    return Err(ShiftContractError::EvidenceContradictsCompleteness);
                 }
             }
             if crate::validation::utc_seconds(&evidence.observed_at).is_err() {
@@ -615,6 +682,7 @@ impl ShiftInventoryV1 {
                     field: "observation.evidence",
                 });
             }
+            observation.fact.validate()?;
             if observation.fact.asset_kind() != asset.kind {
                 return Err(ShiftContractError::FactKindMismatch);
             }
@@ -652,11 +720,88 @@ impl ShiftInventoryV1 {
             }
         }
 
+        for diagnostic in &self.diagnostics {
+            validate_contract_id(&diagnostic.code, "diagnostic.code")?;
+            validate_nullable_string(diagnostic.subject.as_deref(), "diagnostic.subject")?;
+        }
+
         Ok(())
     }
 }
 
 impl ShiftFactV1 {
+    fn validate(&self) -> Result<(), ShiftContractError> {
+        match self {
+            Self::AlgorithmUse { profile, operation } => {
+                profile.validate()?;
+                validate_string_value(operation, "algorithm_use.operation")
+            }
+            Self::LibraryCapability { package, profiles } => {
+                package.validate()?;
+                profiles
+                    .iter()
+                    .try_for_each(ShiftAlgorithmProfileV1::validate)
+            }
+            Self::ConfiguredProtocol { profile } => {
+                validate_string_value(profile, "configured_protocol.profile")
+            }
+            Self::NegotiatedProtocol { profile } => {
+                validate_string_value(profile, "negotiated_protocol.profile")
+            }
+            Self::Key {
+                role,
+                bits,
+                provider,
+            } => {
+                validate_string_value(role, "key.role")?;
+                validate_value_metadata(bits, "key.bits")?;
+                validate_string_value(provider, "key.provider")
+            }
+            Self::Certificate {
+                fingerprint_sha256,
+                issuer,
+                subject,
+                public_key_profile,
+                signature_profile,
+            } => {
+                validate_string_value(fingerprint_sha256, "certificate.fingerprint_sha256")?;
+                if let ShiftValueV1::Known { value } = fingerprint_sha256 {
+                    if !is_sha256(value) {
+                        return Err(ShiftContractError::InvalidDigest);
+                    }
+                }
+                validate_string_value(issuer, "certificate.issuer")?;
+                validate_string_value(subject, "certificate.subject")?;
+                validate_string_value(public_key_profile, "certificate.public_key_profile")?;
+                validate_string_value(signature_profile, "certificate.signature_profile")
+            }
+            Self::Dependency { package } => package.validate(),
+            Self::Endpoint {
+                transport,
+                host,
+                port,
+            } => {
+                validate_string_value(transport, "endpoint.transport")?;
+                validate_string_value(host, "endpoint.host")?;
+                validate_value_metadata(port, "endpoint.port")
+            }
+            Self::Unknown {
+                source_kind,
+                reason_code,
+            } => {
+                validate_contract_id(source_kind, "fact.source_kind")?;
+                validate_nullable_string(reason_code.as_deref(), "fact.reason_code")
+            }
+            Self::Unsupported {
+                source_kind,
+                source_version,
+            } => {
+                validate_contract_id(source_kind, "fact.source_kind")?;
+                validate_contract_id(source_version, "fact.source_version")
+            }
+        }
+    }
+
     fn asset_kind(&self) -> ShiftAssetKindV1 {
         match self {
             Self::AlgorithmUse { .. } => ShiftAssetKindV1::AlgorithmUse,
@@ -672,6 +817,60 @@ impl ShiftFactV1 {
             Self::Unsupported { .. } => ShiftAssetKindV1::Unsupported,
         }
     }
+}
+
+fn validate_nonempty(value: &str, field: &'static str) -> Result<(), ShiftContractError> {
+    if value.is_empty() {
+        return Err(ShiftContractError::InvalidFieldValue { field });
+    }
+    Ok(())
+}
+
+fn validate_contract_id(value: &str, field: &'static str) -> Result<(), ShiftContractError> {
+    if value.is_empty()
+        || value.len() > 512
+        || value.trim() != value
+        || value.chars().any(char::is_control)
+    {
+        return Err(ShiftContractError::InvalidFieldValue { field });
+    }
+    Ok(())
+}
+
+fn validate_nullable_string(
+    value: Option<&str>,
+    field: &'static str,
+) -> Result<(), ShiftContractError> {
+    if value.is_some_and(|value| value.chars().count() > 4096) {
+        return Err(ShiftContractError::InvalidFieldValue { field });
+    }
+    Ok(())
+}
+
+fn validate_value_metadata<T>(
+    value: &ShiftValueV1<T>,
+    field: &'static str,
+) -> Result<(), ShiftContractError> {
+    match value {
+        ShiftValueV1::Known { .. } | ShiftValueV1::NotApplicable => Ok(()),
+        ShiftValueV1::Unknown { reason_code } => {
+            validate_nullable_string(reason_code.as_deref(), field)
+        }
+        ShiftValueV1::Unsupported {
+            source_version,
+            source_value,
+        } => {
+            validate_nonempty(source_version, field)?;
+            validate_nullable_string(source_value.as_deref(), field)
+        }
+    }
+}
+
+fn validate_string_value(
+    value: &ShiftValueV1<String>,
+    field: &'static str,
+) -> Result<(), ShiftContractError> {
+    validate_value_metadata(value, field)
 }
 
 fn is_sha256(value: &str) -> bool {

@@ -290,8 +290,10 @@ fn fixture() -> ShiftInventoryV1 {
 #[test]
 fn public_v1_contract_matches_the_frozen_fixture_and_round_trips_deterministically() {
     let expected: ShiftInventoryV1 = serde_json::from_str(GOLDEN).unwrap();
+    let golden_value: serde_json::Value = serde_json::from_str(GOLDEN).unwrap();
     assert_eq!(expected, fixture());
     expected.validate().unwrap();
+    assert_eq!(serde_json::to_value(&expected).unwrap(), golden_value);
 
     let encoded = serde_json::to_vec(&expected).unwrap();
     let decoded: ShiftInventoryV1 = serde_json::from_slice(&encoded).unwrap();
@@ -447,13 +449,261 @@ fn validation_requires_canonical_snapshot_ids_and_direct_evidence_has_no_rule() 
 }
 
 #[test]
+fn validation_rejects_payloads_that_violate_schema_string_and_digest_constraints() {
+    use cryptomap::adapters::shift::ShiftContractError;
+
+    let mut empty_collector_version = fixture();
+    empty_collector_version.evidence[0]
+        .collector_version
+        .clear();
+    assert!(matches!(
+        empty_collector_version.validate(),
+        Err(ShiftContractError::InvalidFieldValue {
+            field: "evidence.collector_version"
+        })
+    ));
+
+    let mut empty_requested_source = fixture();
+    empty_requested_source.scopes[0].requested_sources[0].clear();
+    assert!(matches!(
+        empty_requested_source.validate(),
+        Err(ShiftContractError::InvalidFieldValue {
+            field: "scope.requested_sources"
+        })
+    ));
+
+    let mut padded_requested_source = fixture();
+    padded_requested_source.scopes[0].requested_sources[0] = " Cargo.lock".into();
+    assert!(matches!(
+        padded_requested_source.validate(),
+        Err(ShiftContractError::InvalidFieldValue {
+            field: "scope.requested_sources"
+        })
+    ));
+
+    let mut oversized_utf8_id = fixture();
+    oversized_utf8_id.scopes[0].requested_sources[0] = "é".repeat(257);
+    assert!(matches!(
+        oversized_utf8_id.validate(),
+        Err(ShiftContractError::InvalidFieldValue {
+            field: "scope.requested_sources"
+        })
+    ));
+
+    let mut padded_scope_id = fixture();
+    padded_scope_id.scopes[0].id = CollectionScopeId::new(" scope-a ").unwrap();
+    assert!(matches!(
+        padded_scope_id.validate(),
+        Err(ShiftContractError::InvalidFieldValue { field: "scope.id" })
+    ));
+
+    let mut empty_package_name = fixture();
+    if let ShiftFactV1::Dependency { package } = &mut empty_package_name
+        .observations
+        .iter_mut()
+        .find(|row| row.id.as_str() == "obs-dependency")
+        .unwrap()
+        .fact
+    {
+        package.name.clear();
+    } else {
+        panic!("fixture dependency fact changed");
+    }
+    assert!(matches!(
+        empty_package_name.validate(),
+        Err(ShiftContractError::InvalidFieldValue {
+            field: "package.name"
+        })
+    ));
+
+    let mut empty_source_version = fixture();
+    if let ShiftFactV1::NegotiatedProtocol {
+        profile: ShiftValueV1::Unsupported { source_version, .. },
+    } = &mut empty_source_version
+        .observations
+        .iter_mut()
+        .find(|row| row.id.as_str() == "obs-negotiated")
+        .unwrap()
+        .fact
+    {
+        source_version.clear();
+    } else {
+        panic!("fixture negotiated protocol fact changed");
+    }
+    assert!(matches!(
+        empty_source_version.validate(),
+        Err(ShiftContractError::InvalidFieldValue {
+            field: "negotiated_protocol.profile"
+        })
+    ));
+
+    let mut overlong_nullable = fixture();
+    overlong_nullable.diagnostics[0].subject = Some("x".repeat(4097));
+    assert!(matches!(
+        overlong_nullable.validate(),
+        Err(ShiftContractError::InvalidFieldValue {
+            field: "diagnostic.subject"
+        })
+    ));
+
+    let mut invalid_fingerprint = fixture();
+    if let ShiftFactV1::Certificate {
+        fingerprint_sha256, ..
+    } = &mut invalid_fingerprint
+        .observations
+        .iter_mut()
+        .find(|row| row.id.as_str() == "obs-certificate")
+        .unwrap()
+        .fact
+    {
+        *fingerprint_sha256 = known("not-a-digest".into());
+    } else {
+        panic!("fixture certificate fact changed");
+    }
+    assert!(matches!(
+        invalid_fingerprint.validate(),
+        Err(ShiftContractError::InvalidDigest)
+    ));
+}
+
+#[test]
+fn evidence_locator_matches_its_run_and_cannot_claim_an_uninspected_source() {
+    use cryptomap::adapters::shift::ShiftContractError;
+
+    let mut cross_run_locator = fixture();
+    cross_run_locator.scopes[0]
+        .requested_sources
+        .push("runtime.json".into());
+    cross_run_locator
+        .source_completeness
+        .push(ShiftSourceCompletenessV1 {
+            run: CollectionRunId::new("run-b").unwrap(),
+            scope: CollectionScopeId::new("scope-a").unwrap(),
+            source: "runtime.json".into(),
+            state: ShiftCompletenessV1::Complete,
+            reason_code: None,
+        });
+    cross_run_locator
+        .source_completeness
+        .sort_by(|left, right| {
+            (&left.run, &left.scope, &left.source).cmp(&(&right.run, &right.scope, &right.source))
+        });
+    cross_run_locator.evidence[0].source_locator = Some("runtime.json".into());
+    assert!(matches!(
+        cross_run_locator.validate(),
+        Err(ShiftContractError::InvalidReference {
+            field: "evidence.source_locator"
+        })
+    ));
+
+    let mut not_inspected_with_direct_evidence = fixture();
+    not_inspected_with_direct_evidence.source_completeness[0].state =
+        ShiftCompletenessV1::NotInspected;
+    not_inspected_with_direct_evidence.source_completeness[0].reason_code =
+        Some("source_not_opened".into());
+    assert!(matches!(
+        not_inspected_with_direct_evidence.validate(),
+        Err(ShiftContractError::EvidenceContradictsCompleteness)
+    ));
+}
+
+#[test]
+fn omitted_nullable_metadata_is_accepted_by_rust_and_the_schema() {
+    let mut wire: serde_json::Value = serde_json::from_str(GOLDEN).unwrap();
+    wire["scopes"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("tenant_id");
+    wire["source_completeness"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("reason_code");
+    wire["evidence"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("source_locator");
+    wire["evidence"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("source_sha256");
+    wire["evidence"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("inference_rule");
+    let observations = wire["observations"].as_array_mut().unwrap();
+    let unknown_algorithm = observations
+        .iter_mut()
+        .find(|row| row["id"] == "obs-algorithm-unknown")
+        .unwrap();
+    unknown_algorithm["fact"]["profile"]["profile"]
+        .as_object_mut()
+        .unwrap()
+        .remove("reason_code");
+    let unsupported_protocol = observations
+        .iter_mut()
+        .find(|row| row["id"] == "obs-negotiated")
+        .unwrap();
+    unsupported_protocol["fact"]["profile"]
+        .as_object_mut()
+        .unwrap()
+        .remove("source_value");
+    wire["diagnostics"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("subject");
+
+    let inventory: ShiftInventoryV1 = serde_json::from_value(wire).unwrap();
+    inventory.validate().unwrap();
+
+    let schema: serde_json::Value = serde_json::from_str(SCHEMA).unwrap();
+    for (definition, optional) in [
+        ("scope", "tenant_id"),
+        ("source_completeness", "reason_code"),
+        ("evidence", "source_locator"),
+        ("evidence", "source_sha256"),
+        ("evidence", "inference_rule"),
+        ("diagnostic", "subject"),
+    ] {
+        assert!(
+            !schema["$defs"][definition]["required"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|value| value == optional)
+        );
+    }
+    for (variant, optional) in [(1, "reason_code"), (2, "source_value")] {
+        assert!(
+            !schema["$defs"]["value_string"]["oneOf"][variant]["required"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|value| value == optional)
+        );
+    }
+}
+
+#[test]
 fn schema_pins_the_v1_shape_and_explicit_version_fields() {
     let schema: serde_json::Value = serde_json::from_str(SCHEMA).unwrap();
     assert_eq!(
         schema["$schema"],
         "https://json-schema.org/draft/2020-12/schema"
     );
-    assert_eq!(schema["properties"]["schema_version"]["const"], 1);
+    for version_field in [
+        "schema_version",
+        "identity_version",
+        "normalization_version",
+    ] {
+        assert_eq!(schema["properties"][version_field]["const"], 1);
+        assert!(
+            schema["required"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|value| value == version_field)
+        );
+    }
     for required in [
         "identity_version",
         "normalization_version",
@@ -478,6 +728,33 @@ fn schema_pins_the_v1_shape_and_explicit_version_fields() {
     assert_eq!(
         schema["$defs"]["snapshot_id"]["pattern"],
         "^sha256:[0-9a-f]{64}$"
+    );
+    assert!(
+        schema["$defs"]["id"]["pattern"]
+            .as_str()
+            .unwrap()
+            .contains("\\u007f-\\u009f")
+    );
+    assert!(
+        schema["$defs"]["id"]["pattern"]
+            .as_str()
+            .unwrap()
+            .contains("$(?![\\s\\S])")
+    );
+    assert!(
+        schema["$defs"]["id"]["description"]
+            .as_str()
+            .unwrap()
+            .contains("UTF-8 bytes")
+    );
+    assert_eq!(
+        schema["$defs"]["evidence"]["properties"]["observed_at"]["maxLength"],
+        40
+    );
+    assert!(schema["$defs"]["evidence"]["properties"]["observed_at"]["pattern"].is_string());
+    assert_eq!(
+        schema["$defs"]["fact"]["oneOf"][5]["properties"]["fingerprint_sha256"]["$ref"],
+        "#/$defs/sha256_value"
     );
 
     let facts = schema["$defs"]["fact"]["oneOf"].as_array().unwrap();

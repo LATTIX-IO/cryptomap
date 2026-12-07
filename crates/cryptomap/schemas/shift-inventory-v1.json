@@ -34,9 +34,10 @@
   "$defs": {
     "id": {
       "type": "string",
+      "description": "At most 512 UTF-8 bytes in Rust; JSON Schema maxLength counts Unicode characters.",
       "minLength": 1,
       "maxLength": 512,
-      "pattern": "^[^\\u0000-\\u001f]+$"
+      "pattern": "^[^\\u0000-\\u0020\\u007f-\\u009f\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?:[^\\u0000-\\u001f\\u007f-\\u009f]*[^\\u0000-\\u0020\\u007f-\\u009f\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])?$(?![\\s\\S])"
     },
     "snapshot_id": {
       "type": "string",
@@ -63,13 +64,13 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["state", "reason_code"],
+          "required": ["state"],
           "properties": { "state": { "const": "unknown" }, "reason_code": { "$ref": "#/$defs/nullable_string" } }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["state", "source_version", "source_value"],
+          "required": ["state", "source_version"],
           "properties": {
             "state": { "const": "unsupported" },
             "source_version": { "type": "string", "minLength": 1 },
@@ -82,6 +83,19 @@
           "required": ["state"],
           "properties": { "state": { "const": "not_applicable" } }
         }
+      ]
+    },
+    "sha256_value": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "value"],
+          "properties": { "state": { "const": "known" }, "value": { "$ref": "#/$defs/sha256" } }
+        },
+        { "$ref": "#/$defs/unknown_value" },
+        { "$ref": "#/$defs/unsupported_value" },
+        { "$ref": "#/$defs/not_applicable_value" }
       ]
     },
     "value_u32": {
@@ -113,13 +127,13 @@
     "unknown_value": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["state", "reason_code"],
+      "required": ["state"],
       "properties": { "state": { "const": "unknown" }, "reason_code": { "$ref": "#/$defs/nullable_string" } }
     },
     "unsupported_value": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["state", "source_version", "source_value"],
+      "required": ["state", "source_version"],
       "properties": {
         "state": { "const": "unsupported" },
         "source_version": { "type": "string", "minLength": 1 },
@@ -159,7 +173,7 @@
     "scope": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "tenant_id", "requested_sources"],
+      "required": ["id", "requested_sources"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "tenant_id": { "$ref": "#/$defs/nullable_string" },
@@ -170,7 +184,19 @@
     "source_completeness": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["run", "scope", "source", "state", "reason_code"],
+      "required": ["run", "scope", "source", "state"],
+      "allOf": [
+        {
+          "if": {
+            "properties": { "state": { "not": { "const": "complete" } } },
+            "required": ["state"]
+          },
+          "then": {
+            "required": ["reason_code"],
+            "properties": { "reason_code": { "type": "string", "minLength": 1, "maxLength": 4096 } }
+          }
+        }
+      ],
       "properties": {
         "run": { "$ref": "#/$defs/id" },
         "scope": { "$ref": "#/$defs/id" },
@@ -217,7 +243,7 @@
           "required": ["kind", "fingerprint_sha256", "issuer", "subject", "public_key_profile", "signature_profile"],
           "properties": {
             "kind": { "const": "certificate" },
-            "fingerprint_sha256": { "$ref": "#/$defs/value_string" },
+            "fingerprint_sha256": { "$ref": "#/$defs/sha256_value" },
             "issuer": { "$ref": "#/$defs/value_string" },
             "subject": { "$ref": "#/$defs/value_string" },
             "public_key_profile": { "$ref": "#/$defs/value_string" },
@@ -236,7 +262,7 @@
         },
         {
           "type": "object", "additionalProperties": false,
-          "required": ["kind", "source_kind", "reason_code"],
+          "required": ["kind", "source_kind"],
           "properties": { "kind": { "const": "unknown" }, "source_kind": { "$ref": "#/$defs/id" }, "reason_code": { "$ref": "#/$defs/nullable_string" } }
         },
         {
@@ -253,7 +279,17 @@
     },
     "evidence": {
       "type": "object", "additionalProperties": false,
-      "required": ["id", "collector", "collector_version", "run", "scope", "source_locator", "observed_at", "kind", "confidence", "source_sha256", "inference_rule"],
+      "required": ["id", "collector", "collector_version", "run", "scope", "observed_at", "kind", "confidence"],
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "Inferred" } }, "required": ["kind"] },
+          "then": {
+            "required": ["inference_rule"],
+            "properties": { "inference_rule": { "type": "string", "minLength": 1, "maxLength": 4096 } }
+          },
+          "else": { "properties": { "inference_rule": { "type": "null" } } }
+        }
+      ],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "collector": { "$ref": "#/$defs/id" },
@@ -261,7 +297,13 @@
         "run": { "$ref": "#/$defs/id" },
         "scope": { "$ref": "#/$defs/id" },
         "source_locator": { "$ref": "#/$defs/nullable_string" },
-        "observed_at": { "type": "string", "format": "date-time" },
+        "observed_at": {
+          "type": "string",
+          "description": "UTC or numeric-offset RFC3339 timestamp using uppercase T and Z, with optional fractional seconds; Rust validates calendar dates and supports 20 to 40 ASCII bytes.",
+          "maxLength": 40,
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+        },
         "kind": { "enum": ["Direct", "Inferred"] },
         "confidence": { "enum": ["Unknown", "Low", "Medium", "High", "Confirmed"] },
         "source_sha256": { "anyOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
@@ -284,7 +326,7 @@
     },
     "diagnostic": {
       "type": "object", "additionalProperties": false,
-      "required": ["code", "subject"],
+      "required": ["code"],
       "properties": { "code": { "$ref": "#/$defs/id" }, "subject": { "$ref": "#/$defs/nullable_string" } }
     }
   }

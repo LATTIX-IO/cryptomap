@@ -12,7 +12,11 @@ This is a source-fact interchange contract. CryptoMap does not assess PQC exposu
 - In v1, known family/profile strings are opaque, case-sensitive tokens emitted by the producer's normalization rules. Their spelling alone does not imply aliases, cryptographic strength, or policy. Parameters are explicit key/value pairs; consumers must not invent omitted defaults. Unsupported and unknown values retain their separate state and reason/source metadata.
 - The handoff carries the source `SnapshotId`, per-scope requested sources and completeness, typed assets and facts, evidence, relationships, and safe diagnostics.
 - Each requested source has at least one completeness outcome. Partial, failed, uninspected, and unsupported outcomes require a reason code.
+- A source locator on evidence must match a requested source with a completeness row for the same run and scope. Located evidence cannot refer to a source that run marked failed or uninspected.
 - Known, unknown, unsupported, and not-applicable values remain distinct. Configured and negotiated protocol facts are separate. Library capability and dependency presence do not assert runtime algorithm use.
+- Nullable metadata may be omitted or set to `null` on input; canonical Rust serialization emits `null`. Conditional fields remain required when their state needs them, including reasons for incomplete sources and inference rules for inferred evidence.
+- Contract identifiers are limited to 512 UTF-8 bytes and may not have surrounding whitespace or control characters. JSON Schema `maxLength` counts characters, so Rust applies the byte limit as an additional check.
+- Timestamps use uppercase `T` and `Z` with whole or fractional seconds and either `Z` or a numeric offset. They are limited to 20–40 ASCII bytes, and Rust validates calendar dates and clock ranges.
 - Every list has a canonical order. A consumer calls `validate()` before using or forwarding decoded data. Serde output for a valid DTO uses struct field order and ordered maps; the integration test compares bytes from separately constructed, semantically equal DTOs.
 - This feature is opt-in and the crate is still pre-1.0. The wire version fields provide explicit format boundaries; they do not imply a stable Rust API commitment beyond the repository compatibility policy.
 
