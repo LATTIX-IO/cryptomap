@@ -1,0 +1,310 @@
+{
+  "contractVersion": "1",
+  "inventorySchema": 2,
+  "normalizationRegistryVersion": "1.0.0",
+  "assessmentContext": {
+    "schema_version": "1",
+    "assessment_id": "assessment:fixture:1",
+    "snapshot_id": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "scope": {
+      "asset_id": "asset:service",
+      "use_site_id": "use:outbound-tls",
+      "activity_id": "session:fixture:1"
+    },
+    "operation": "encrypt",
+    "evaluation_time": { "unix_millis": 1700000000000 },
+    "environment": "test",
+    "coverage": "partial",
+    "uninspected_sources": [ "source:legacy" ],
+    "observations": [
+      {
+        "observation_id": "observation:algorithm:1",
+        "source_id": "collector:source-code",
+        "evidence_ref": "evidence:source-code:1",
+        "scope": {
+          "asset_id": "asset:service",
+          "use_site_id": "use:outbound-tls",
+          "activity_id": "session:fixture:1"
+        },
+        "kind": "direct_operation",
+        "operation": "encrypt",
+        "algorithm_id": "AES-256-GCM",
+        "profile_id": null,
+        "parameter": { "kind": "key_bits", "value": 256 },
+        "properties": {
+          "security_category": null,
+          "key_size_bits": 256,
+          "data_sensitivity": "confidential",
+          "provider_id": "provider:fixture",
+          "key_protection": "hardware_security_module",
+          "key_exportable": false,
+          "source_quality": null
+        },
+        "observed_at": { "unix_millis": 1699999999000 },
+        "confidence": "high"
+      },
+      {
+        "observation_id": "observation:protocol-config:1",
+        "source_id": "collector:tls-config",
+        "evidence_ref": "evidence:tls-config:1",
+        "scope": {
+          "asset_id": "asset:service",
+          "use_site_id": "use:outbound-tls",
+          "activity_id": "session:fixture:1"
+        },
+        "kind": "configuration",
+        "operation": "encrypt",
+        "algorithm_id": "TLS_AES_128_GCM_SHA256",
+        "profile_id": "TLS-1.3",
+        "parameter": null,
+        "properties": null,
+        "observed_at": { "unix_millis": 1699999998000 },
+        "confidence": "medium"
+      },
+      {
+        "observation_id": "observation:protocol-negotiated:1",
+        "source_id": "collector:tls-runtime",
+        "evidence_ref": "evidence:tls-runtime:1",
+        "scope": {
+          "asset_id": "asset:service",
+          "use_site_id": "use:outbound-tls",
+          "activity_id": "session:fixture:1"
+        },
+        "kind": "negotiated_protocol",
+        "operation": "encrypt",
+        "algorithm_id": "TLS_AES_128_GCM_SHA256",
+        "profile_id": "TLS-1.3",
+        "parameter": null,
+        "properties": null,
+        "observed_at": { "unix_millis": 1699999997123 },
+        "confidence": "high"
+      },
+      {
+        "observation_id": "observation:dependency:1",
+        "source_id": "collector:cargo-lock",
+        "evidence_ref": "evidence:cargo-lock:1",
+        "scope": {
+          "asset_id": "asset:service",
+          "use_site_id": "use:outbound-tls",
+          "activity_id": "session:fixture:1"
+        },
+        "kind": "installed_dependency",
+        "operation": null,
+        "algorithm_id": null,
+        "profile_id": null,
+        "parameter": null,
+        "properties": null,
+        "observed_at": { "unix_millis": 1699999997000 },
+        "confidence": "high"
+      },
+      {
+        "observation_id": "observation:inferred:1",
+        "source_id": "collector:dependency-inference",
+        "evidence_ref": "evidence:inferred:1",
+        "scope": {
+          "asset_id": "asset:service",
+          "use_site_id": "use:outbound-tls",
+          "activity_id": "session:fixture:1"
+        },
+        "kind": "inferred",
+        "operation": null,
+        "algorithm_id": null,
+        "profile_id": null,
+        "parameter": null,
+        "properties": null,
+        "observed_at": { "unix_millis": 1699999996000 },
+        "confidence": "low"
+      },
+      {
+        "observation_id": "observation:algorithm:2",
+        "source_id": "collector:runtime",
+        "evidence_ref": "evidence:runtime:1",
+        "scope": {
+          "asset_id": "asset:service",
+          "use_site_id": "use:outbound-tls",
+          "activity_id": "session:fixture:1"
+        },
+        "kind": "direct_operation",
+        "operation": "encrypt",
+        "algorithm_id": "ChaCha20-Poly1305",
+        "profile_id": null,
+        "parameter": null,
+        "properties": {
+          "security_category": null,
+          "key_size_bits": null,
+          "data_sensitivity": null,
+          "provider_id": null,
+          "key_protection": null,
+          "key_exportable": null,
+          "source_quality": null
+        },
+        "observed_at": { "unix_millis": 1699999996000 },
+        "confidence": "medium"
+      }
+    ]
+  },
+  "assets": [
+    { "assetId": "asset:service", "assetKind": "source_use" },
+    { "assetId": "asset:aes", "assetKind": "detailed_algorithm" },
+    { "assetId": "asset:certificate", "assetKind": "detailed_certificate" },
+    { "assetId": "asset:tls", "assetKind": "detailed_protocol" },
+    { "assetId": "asset:tls-peer", "assetKind": "endpoint" },
+    { "assetId": "asset:rustls", "assetKind": "detailed_dependency" }
+  ],
+  "evidence": [
+    {
+      "evidenceId": "evidence:source-code:1",
+      "collectorId": "collector:source-code",
+      "collectorVersion": "1.0.0",
+      "collectionRunId": "run:fixture:1",
+      "source": "repo/src/crypto.rs",
+      "observedAt": "2023-11-14T22:13:19Z",
+      "kind": "direct",
+      "confidence": "high",
+      "sourceSha256": null,
+      "inferenceRule": null,
+      "redactedFields": []
+    },
+    {
+      "evidenceId": "evidence:tls-config:1",
+      "collectorId": "collector:tls-config",
+      "collectorVersion": "1.0.0",
+      "collectionRunId": "run:fixture:1",
+      "source": null,
+      "observedAt": "2023-11-14T22:13:18Z",
+      "kind": "direct",
+      "confidence": "medium",
+      "sourceSha256": null,
+      "inferenceRule": null,
+      "redactedFields": [ "source" ]
+    },
+    {
+      "evidenceId": "evidence:tls-runtime:1",
+      "collectorId": "collector:tls-runtime",
+      "collectorVersion": "1.0.0",
+      "collectionRunId": "run:fixture:1",
+      "source": "runtime/session/fixture-1",
+      "observedAt": "2023-11-14T22:13:17.123456Z",
+      "kind": "direct",
+      "confidence": "high",
+      "sourceSha256": null,
+      "inferenceRule": null,
+      "redactedFields": []
+    },
+    {
+      "evidenceId": "evidence:cargo-lock:1",
+      "collectorId": "collector:cargo-lock",
+      "collectorVersion": "1.0.0",
+      "collectionRunId": "run:fixture:1",
+      "source": "repo/Cargo.lock",
+      "observedAt": "2023-11-14T22:13:17Z",
+      "kind": "direct",
+      "confidence": "high",
+      "sourceSha256": null,
+      "inferenceRule": null,
+      "redactedFields": []
+    },
+    {
+      "evidenceId": "evidence:inferred:1",
+      "collectorId": "collector:dependency-inference",
+      "collectorVersion": "1.0.0",
+      "collectionRunId": "run:fixture:1",
+      "source": "repo/Cargo.lock",
+      "observedAt": "2023-11-14T22:13:16Z",
+      "kind": "inferred",
+      "confidence": "unknown",
+      "sourceSha256": null,
+      "inferenceRule": "dependency_capability_v1",
+      "redactedFields": []
+    },
+    {
+      "evidenceId": "evidence:runtime:1",
+      "collectorId": "collector:runtime",
+      "collectorVersion": "1.0.0",
+      "collectionRunId": "run:fixture:1",
+      "source": "runtime/session/fixture-1",
+      "observedAt": "2023-11-14T22:13:16Z",
+      "kind": "direct",
+      "confidence": "medium",
+      "sourceSha256": null,
+      "inferenceRule": null,
+      "redactedFields": []
+    }
+  ],
+  "relationships": [
+    {
+      "relationshipId": "relationship:uses-algorithm:1",
+      "fromAssetId": "asset:service",
+      "toAssetId": "asset:aes",
+      "kind": "uses_algorithm",
+      "evidenceIds": [ "evidence:source-code:1" ]
+    },
+    {
+      "relationshipId": "relationship:uses-certificate:1",
+      "fromAssetId": "asset:service",
+      "toAssetId": "asset:certificate",
+      "kind": "uses_certificate",
+      "evidenceIds": [ "evidence:tls-config:1" ]
+    },
+    {
+      "relationshipId": "relationship:configured-for:1",
+      "fromAssetId": "asset:service",
+      "toAssetId": "asset:tls",
+      "kind": "configured_for",
+      "evidenceIds": [ "evidence:tls-config:1" ]
+    },
+    {
+      "relationshipId": "relationship:negotiated-at:1",
+      "fromAssetId": "asset:service",
+      "toAssetId": "asset:tls-peer",
+      "kind": "negotiated_at",
+      "evidenceIds": [ "evidence:tls-runtime:1" ]
+    },
+    {
+      "relationshipId": "relationship:depends-on:1",
+      "fromAssetId": "asset:service",
+      "toAssetId": "asset:rustls",
+      "kind": "depends_on",
+      "evidenceIds": [ "evidence:cargo-lock:1" ]
+    }
+  ],
+  "conflicts": [
+    {
+      "conflictId": "conflict:algorithm:1",
+      "assetId": "asset:service",
+      "property": "algorithm.profile",
+      "context": "use:outbound-tls",
+      "utcHour": 472222,
+      "values": [
+        { "value": "AES-256-GCM", "observationIds": [ "observation:algorithm:1" ] },
+        { "value": "ChaCha20-Poly1305", "observationIds": [ "observation:algorithm:2" ] }
+      ]
+    }
+  ],
+  "coverage": [
+    { "scopeItem": "source:source-code", "state": "inspected_observed" },
+    { "scopeItem": "source:tls-config", "state": "inspected_observed" },
+    { "scopeItem": "source:cargo-lock", "state": "inspected_observed" },
+    { "scopeItem": "source:legacy", "state": "not_inspected" }
+  ],
+  "diagnostics": [
+    {
+      "code": "redacted_field",
+      "severity": "info",
+      "subjectId": "evidence:tls-config:1",
+      "field": "source"
+    },
+    {
+      "code": "confidence_normalized",
+      "severity": "info",
+      "subjectId": "evidence:inferred:1",
+      "field": "confidence"
+    },
+    {
+      "code": "timestamp_precision_normalized",
+      "severity": "info",
+      "subjectId": "evidence:tls-runtime:1",
+      "field": "observedAt"
+    }
+  ]
+}

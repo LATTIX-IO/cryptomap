@@ -126,6 +126,12 @@ The passive Cargo subset supports lockfile v3/v4 and bounded, exact numeric dire
 
 Windows read-only certificate-store enumeration merged in B5.3 and remains opt-in/unpublished. Live negotiated TLS, general multi-language source/config discovery, runtime telemetry, the CycloneDX CBOM adapter and cryptopolicy/cryptoshift bridges are **not yet available**. Public X.509 **file** evidence and inert named-store **authorization** are limited opt-in previews, not an automatic certificate discovery service.
 
+## Cryptopolicy context contract
+
+The optional `policy-context` feature defines the FOSS-335 owned DTO for a versioned Cryptomap-to-Cryptopolicy assessment envelope. The nested `assessmentContext` matches Cryptopolicy `AssessmentContext` v1 JSON; sidecars retain selected original asset, evidence, relationship, conflict and coverage references. The independent wire schema is [`schemas/policy-context-v1.json`](schemas/policy-context-v1.json) and the synthetic contract vector is under `tests/fixtures/policy/`.
+
+This feature defines contract types only. It does not project snapshots, verify evidence, evaluate policies, or export Cryptoshift constraints. Mapping, provenance-preserving projection, limits/redaction and clean-room consumer acceptance are sequenced in FOSS-336–339. The crate has no Cryptopolicy dependency.
+
 ## Security and contributor notes
 
 Never run an untrusted collector in-process as if a scope grant were an OS sandbox. Verify all source grants, cap byte budgets, avoid logging unredacted snapshots and credential-bearing metadata, and do not equate source hashes with signatures. The [collector skeleton](examples/collector_skeleton.rs) illustrates the third-party collector interface without real I/O.
