@@ -4,7 +4,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from verify_release_sbom import EXPECTED_DIRECT, locked_direct_versions, validate
+from verify_release_sbom import (
+    EXPECTED_DIRECT,
+    EXPECTED_TEST_ONLY,
+    locked_direct_versions,
+    validate,
+)
 
 
 def sample() -> dict:
@@ -34,10 +39,11 @@ def sample() -> dict:
 def lock_fixture() -> str:
     """Provide a structurally representative Cargo.lock v4 with direct packages."""
     header = 'version = 4\n\n[[package]]\nname = "cryptomap"\nversion = "0.1.0"\ndependencies = ['
-    entries = ", ".join(f'"{name}"' for name in sorted(EXPECTED_DIRECT))
+    locked_direct = EXPECTED_DIRECT | EXPECTED_TEST_ONLY
+    entries = ", ".join(f'"{name}"' for name in sorted(locked_direct))
     packages = [
         f'[[package]]\nname = "{name}"\nversion = "1.0.0"\n'
-        for name in sorted(EXPECTED_DIRECT)
+        for name in sorted(locked_direct)
     ]
     return header + entries + "]\n\n" + "\n".join(packages)
 
@@ -68,6 +74,14 @@ class SoftwareSbomTests(unittest.TestCase):
         self.assertEqual(result["spdxVersion"], "SPDX-2.3")
         self.assertEqual(result["package_count"], len(EXPECTED_DIRECT))
         self.assertEqual(result["direct_dependency_versions"], {name: "1.0.0" for name in EXPECTED_DIRECT})
+
+    def test_reviewed_dev_dependency_is_locked_but_not_a_release_runtime_dependency(self):
+        """Keep the schema test dependency out of the published runtime inventory."""
+        self.assertEqual(EXPECTED_TEST_ONLY, {"jsonschema"})
+        self.write(sample())
+        direct = locked_direct_versions(self.lock)
+        self.assertEqual(set(direct), EXPECTED_DIRECT)
+        self.assertTrue(EXPECTED_TEST_ONLY.isdisjoint(direct))
 
     def test_reject_missing_required_spdx_fields(self):
         """Every required document and package metadata field must be present."""
